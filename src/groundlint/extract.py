@@ -34,6 +34,7 @@ class ParsedDocument:
 
 # Block structure
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+_IGNORE_COMMENT = re.compile(r"^[ \t]*<!--\s*groundlint-ignore\s*-->[ \t]*$", re.IGNORECASE)
 _HEADING = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*?))??[ \t]*#*[ \t]*$")
 _SETEXT = re.compile(r"^ {0,3}(=+|-+)[ \t]*$")
 _RULE = re.compile(r"^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$")
@@ -235,6 +236,11 @@ def _segment(lines: list[str], consumed: dict[int, bool]) -> list[Block]:
             continue
         if not line.strip():
             flush()
+            i += 1
+            continue
+        if _IGNORE_COMMENT.match(line):
+            flush()
+            blocks.append(Block("ignore", number))
             i += 1
             continue
         if fence := _FENCE.match(line):
@@ -554,6 +560,7 @@ def _build_claims(blocks: list[Block], reader: _CitationReader) -> tuple[list[Cl
     previous = ""  # last sentence, so the judge can resolve pronouns
     lead_in = ""  # "The report highlights:" introduces the items that follow
     lead_in_urls: list[str] = []
+    ignore_next = False
 
     def new_claim(text: str, line: int, **kwargs: object) -> Claim:
         claim = Claim(len(claims) + 1, text, sentence_id, line, **kwargs)  # type: ignore[arg-type]
@@ -561,6 +568,19 @@ def _build_claims(blocks: list[Block], reader: _CitationReader) -> tuple[list[Cl
         return claim
 
     for block in blocks:
+        if block.kind == "ignore":
+            ignore_next = True
+            continue
+        if ignore_next:
+            ignore_next = False
+            if block.kind == "paragraph":
+                text, line_at = _join(block.lines)
+                for start, end in split_sentences(text):
+                    sentence_id += 1
+                    block.sentences.append(Sentence(sentence_id, text[start:end], line_at(start)))
+                previous, lead_in, lead_in_urls = "", "", []
+                continue
+
         if block.kind == "heading":
             heading = reader.read(block.text, block.line)[2]
             previous, lead_in, lead_in_urls = "", "", []

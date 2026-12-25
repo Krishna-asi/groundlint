@@ -3,6 +3,7 @@
 ## Unreleased
 
 - OpenDocument text (`.odt`) files can be checked and used as sources.
+- `<!-- groundlint-ignore -->` before a paragraph leaves that paragraph unchecked (it stays visible unmarked in the HTML report). Works before a paragraph, not before a quote, list or table.
 
 ## 0.2.0
 

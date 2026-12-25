@@ -105,6 +105,8 @@ groundlint answer.md -s sources --json results.json    # for scripts
 groundlint answer.md -s sources --strict               # also fail on unverifiable claims
 ```
 
+To leave an opinion, example or intentionally wrong paragraph unchecked, put `<!-- groundlint-ignore -->` on a line before it (works before a paragraph, not before a quote, list or table). It still appears unmarked in the HTML report.
+
 ## Choose a model: Ollama, or link your own API
 
 ### Free and local with Ollama
