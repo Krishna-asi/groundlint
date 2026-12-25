@@ -49,6 +49,9 @@ def trim_url(url: str) -> str:
 
 _PERCENT_WORD = re.compile(r"(?<=\d)[ \t]?per[ \t]?cent\b", re.IGNORECASE)
 _KEPT_SYMBOLS = "%$€£¥₹"
+# Much of Europe writes 2.5 as "2,5", which must not read as 25. Only a lone comma
+# before one or two digits counts: not "1,200", "1,00,000" or "May 5,2019".
+_DECIMAL_COMMA = re.compile(r"(?<![\d,])\d+,(?=\d{1,2}(?!,?\d))")
 
 
 @lru_cache(maxsize=8192)
@@ -61,13 +64,14 @@ def squash_with_map(text: str) -> tuple[str, list[int]]:
     """Reduce text to the characters that carry meaning.
 
     Case, spacing, punctuation, ligatures, accents and line-break hyphens are all
-    ignored, so PDF extraction quirks do not look like misquotes. Decimal points,
-    minus signs and currency/percent symbols survive, so ``1.5`` never equals
-    ``15``. The second value maps each output character to its input index.
+    ignored, so PDF extraction quirks do not look like misquotes. Decimal points
+    and commas, minus signs and currency/percent symbols survive, so ``1.5`` never
+    equals ``15``. The second value maps each output character to its input index.
     """
     out: list[str] = []
     positions: list[int] = []
     percents = {m.start(): m.end() for m in _PERCENT_WORD.finditer(text)}
+    decimal_commas = {m.end() - 1 for m in _DECIMAL_COMMA.finditer(text)}
     i, size = 0, len(text)
     while i < size:
         if i in percents:
@@ -84,6 +88,9 @@ def squash_with_map(text: str) -> tuple[str, list[int]]:
             positions.append(i)
         elif char == "." and 0 < i < size - 1 and text[i - 1].isdigit() and text[i + 1].isdigit():
             out.append(".")
+            positions.append(i)
+        elif i in decimal_commas:
+            out.append(",")
             positions.append(i)
         elif (
             char in "-−"

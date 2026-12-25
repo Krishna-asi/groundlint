@@ -36,6 +36,17 @@ def test_squash_ignores_layout_but_keeps_figures_apart() -> None:
     assert squash("-5 degrees") != squash("5 degrees")
 
 
+def test_squash_keeps_a_decimal_comma() -> None:
+    assert squash("2,5 litres") != squash("25 litres")
+    assert squash("2,50 €") != squash("250 €")
+    assert squash("1.234,5 km") != squash("1.2345 km")
+    # Commas that group thousands, or only separate, still mean nothing.
+    assert squash("1,200.50 seats") == squash("1200.50 seats")
+    assert squash("12,345,678") == squash("12345678")
+    assert squash("₹1,00,000") == squash("₹100000")
+    assert squash("May 5,2019") == squash("May 5, 2019")
+
+
 def test_numbers_match_across_notations() -> None:
     evidence = "Revenue was $48,213,000 across twelve regions."
     assert missing_numbers("Revenue reached $48.2 million in 12 regions.", evidence) == []

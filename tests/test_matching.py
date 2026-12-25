@@ -46,6 +46,16 @@ def test_a_number_inside_a_bigger_number_is_not_a_match(corpus: Corpus) -> None:
     assert corpus.find_quote("310 full-time employees").status != EXACT
 
 
+def test_a_figure_without_its_decimal_comma_is_not_a_match() -> None:
+    source = "Le bassin contient exactement 2,5 litres d’eau."
+    corpus = Corpus([SourceDoc("s", "text", [Page(source)])])
+    assert corpus.find_sentence(source) is not None
+    claim = source.replace("2,5", "25")
+    assert corpus.find_sentence(claim) is None
+    assert corpus.find_number_conflict(claim) is None  # left unverified, not contradicted
+    assert corpus.find_quote("exactement 25 litres d’eau").status == ALTERED
+
+
 def test_one_changed_figure_is_a_conflict(corpus: Corpus) -> None:
     claim = "The company ended the year with 420 full-time employees."
     conflict = corpus.find_number_conflict(claim)
