@@ -54,7 +54,7 @@ Use it to check an AI answer before it goes into an essay, report or article, to
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: Krishna-asi/groundlint@v0.3.0
+- uses: Krishna-asi/groundlint@v0.3.1
   with:
     files: docs/             # files or folders, without spaces in their names
     sources: specs/          # optional
@@ -67,7 +67,7 @@ The report appears in the job summary and the step fails when something is wrong
 ```yaml
 repos:
   - repo: https://github.com/Krishna-asi/groundlint
-    rev: v0.3.0
+    rev: v0.3.1
     hooks:
       - id: groundlint
         # args: [--source, specs/]

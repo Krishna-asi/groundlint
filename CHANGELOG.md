@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.3.1
+
+- Fixed: a sentence or quote saying `25` was reported as verified when the source said `2,5`. A comma followed by one or two digits is now read as a decimal comma. `1,200` still equals `1200`, and `2,500` is still read as 2500. Reported by @gavloz-dev ([#5](https://github.com/Krishna-asi/groundlint/issues/5)).
+
 ## 0.3.0
 
 - OpenDocument text (`.odt`) files can be checked and used as sources.
