@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `--ignore-url PATTERN` skips matching links (reported as skipped, never as broken). Repeatable.
+
 ## 0.2.0
 
 - Check many files at once: `groundlint a.md b.md` or `groundlint docs/`.

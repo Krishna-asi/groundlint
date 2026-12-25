@@ -151,3 +151,45 @@ def test_a_page_cited_by_several_files_is_requested_once() -> None:
 def test_broken_markup_does_not_crash() -> None:
     title, text = html_to_text("<title>t</title><p>kept<div <<<>>> </nav></p>")
     assert title == "t" and "kept" in text
+
+
+@pytest.mark.parametrize(
+    "pattern",
+    [
+        "site.example",
+        "https://site.example/*",
+        "*.example",
+        "site.example/page*",
+        "*SITE.EXAMPLE*",
+    ],
+)
+def test_ignore_urls_skips_matching_links_without_requesting_them(pattern: str) -> None:
+    requested: list[str] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        requested.append(str(request.url))
+        return httpx2.Response(404)
+
+    result = fetch(handler, URL, ignore_urls=(pattern,))
+    assert result.status is LinkStatus.SKIPPED
+    assert "--ignore-url" in result.detail
+    assert requested == []
+
+
+def test_ignore_urls_leaves_unmatched_links_checked_and_skips_ignored_redirects() -> None:
+    requested: list[str] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        requested.append(str(request.url))
+        if request.url.host == "doi.org":
+            return httpx2.Response(302, headers={"location": "https://blocked.example/article"})
+        return httpx2.Response(404)
+
+    unmatched = fetch(handler, URL, ignore_urls=("other.example",))
+    assert unmatched.status is LinkStatus.BROKEN
+    assert requested == [URL]
+
+    requested.clear()
+    redirected = fetch(handler, "https://doi.org/10.1/x", ignore_urls=("*blocked.example*",))
+    assert redirected.status is LinkStatus.SKIPPED
+    assert requested == ["https://doi.org/10.1/x"]
