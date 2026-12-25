@@ -21,7 +21,9 @@ CLEAN = (
 @pytest.fixture
 def run(monkeypatch, capsys) -> Callable[..., tuple[int, str, str]]:
     """Run the real entry point; returns (exit code, stdout, stderr)."""
-    monkeypatch.setattr(groundlint.cli, "Fetcher", lambda **options: make_fetcher(demo_web()))
+    monkeypatch.setattr(
+        groundlint.cli, "Fetcher", lambda **options: make_fetcher(demo_web(), **options)
+    )
 
     def invoke(*args: str) -> tuple[int, str, str]:
         monkeypatch.setattr(sys, "argv", ["groundlint", *args])
@@ -275,3 +277,31 @@ def test_doctor_never_prints_keys(run, monkeypatch) -> None:
     code, out, _ = run("doctor")
     assert code == 0 and "not running" in out and "OPENAI_API_KEY" in out
     assert "sk-do-not-print" not in out
+
+
+def test_ignore_url_flag_skips_matching_links_and_is_repeatable(run, project) -> None:
+    code, out, _ = run(
+        "report.md",
+        "-s",
+        "sources",
+        "--no-llm",
+        "--fail-on",
+        "broken-link",
+        "--ignore-url",
+        "*.unused.example",
+        "--ignore-url",
+        "*this-market-study*",
+        "--json",
+    )
+    data = json.loads(out)
+    assert code == 0
+    assert data["summary"]["verdicts"]["BROKEN_LINK"] == 0
+    by_url = {link["url"]: link for link in data["links"]}
+    ignored = [link for url, link in by_url.items() if "this-market-study" in url]
+    assert len(ignored) == 1
+    assert ignored[0]["status"] == "skipped"
+    assert "--ignore-url" in ignored[0]["detail"]
+    assert any(link["status"] == "ok" for link in data["links"])
+
+    bad_code, _, err = run("report.md", "--no-llm", "--ignore-url", "   ")
+    assert bad_code == 2 and "--ignore-url" in err

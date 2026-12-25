@@ -14,6 +14,7 @@ import threading
 import time
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from fnmatch import fnmatchcase
 from types import TracebackType
 from typing import Any
 from urllib.parse import urlsplit
@@ -75,6 +76,23 @@ def _private(url: str) -> LinkResult:
     return LinkResult(url, LinkStatus.SKIPPED, detail)
 
 
+def _matches_ignore_pattern(url: str, pattern: str) -> bool:
+    """Match a URL against a glob pattern (``*``, ``?``, ``[...]``) or substring."""
+    pat = pattern.strip().lower()
+    if not pat:
+        return False
+    lowered = url.lower()
+    if any(ch in pat for ch in "*?["):
+        if fnmatchcase(lowered, pat):
+            return True
+        if "://" not in pat:
+            if "/" not in pat:
+                return fnmatchcase(_host(url), pat)
+            return fnmatchcase(lowered.split("://", 1)[-1], pat)
+        return False
+    return pat in lowered
+
+
 def _charset(content_type: str, body: bytes) -> str:
     match = re.search(r"charset=[\"']?([\w.:-]+)", content_type, re.IGNORECASE)
     name = match[1] if match else ""
@@ -97,6 +115,7 @@ class Fetcher:
         timeout: float = 15.0,
         max_bytes: int = 8_000_000,
         allow_private: bool = False,
+        ignore_urls: Iterable[str] = (),
         transport: httpx2.BaseTransport | None = None,
         resolver: Callable[..., Any] = socket.getaddrinfo,
         max_workers: int = 8,
@@ -105,6 +124,7 @@ class Fetcher:
         self.timeout = timeout
         self.max_bytes = max_bytes
         self.allow_private = allow_private
+        self.ignore_urls = tuple(p.strip() for p in ignore_urls if p.strip())
         self.max_workers = max_workers
         self.retry_delay = retry_delay
         self._resolver = resolver
@@ -165,12 +185,21 @@ class Fetcher:
             return LinkResult(url, LinkStatus.ERROR, detail)
         return result
 
+    def _ignored(self, url: str, target: str) -> LinkResult | None:
+        for pattern in self.ignore_urls:
+            if _matches_ignore_pattern(target, pattern):
+                return LinkResult(url, LinkStatus.SKIPPED, f"matched --ignore-url ({pattern})")
+        return None
+
     def _attempt(self, url: str) -> tuple[LinkResult, bool]:
         """One try at a URL. The flag says whether a retry is worthwhile."""
         current = url
         deadline = time.monotonic() + self.timeout * 4
         try:
             for _ in range(_MAX_REDIRECTS + 1):
+                ignored = self._ignored(url, current)
+                if ignored:
+                    return ignored, False
                 refused = self._precheck(url, current)
                 if refused:
                     return refused, False

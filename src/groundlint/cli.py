@@ -141,6 +141,13 @@ def cli() -> None:
 @click.option("--no-atomize", is_flag=True, help="Do not split compound sentences into claims.")
 @click.option("--allow-private-urls", is_flag=True, help="Also request local-network addresses.")
 @click.option(
+    "--ignore-url",
+    "ignore_urls",
+    multiple=True,
+    metavar="PATTERN",
+    help="Skip links matching PATTERN (glob or substring). Repeatable.",
+)
+@click.option(
     "--fail-on",
     metavar="LIST",
     help="Verdicts that exit with code 1. Default: contradicted,unsupported,broken_link.",
@@ -173,6 +180,7 @@ def check(
     no_web: bool,
     no_atomize: bool,
     allow_private_urls: bool,
+    ignore_urls: tuple[str, ...],
     fail_on: str | None,
     strict: bool,
     timeout: float,
@@ -192,6 +200,8 @@ def check(
         _explain_missing_file(html_path, json_path, markdown_path)
     if json_path == "-" and markdown_path == "-":
         raise click.UsageError("only one of --json and --markdown can go to stdout")
+    if any(not p.strip() for p in ignore_urls):
+        raise click.UsageError("--ignore-url pattern cannot be empty")
     failing = _verdicts(fail_on, strict)
     settings = resolve_settings({"provider": provider, "model": model, "base_url": base_url})
 
@@ -235,7 +245,15 @@ def check(
     model_provider, reason = None, "model checks are off (--no-llm)"
     if not no_llm:
         model_provider, reason = _connect(settings, llm_timeout)
-    fetcher = None if no_web else Fetcher(timeout=timeout, allow_private=allow_private_urls)
+    fetcher = (
+        None
+        if no_web
+        else Fetcher(
+            timeout=timeout,
+            allow_private=allow_private_urls,
+            ignore_urls=ignore_urls,
+        )
+    )
     reports: list[Report] = []
     try:
         for text, name, _ in inputs:
