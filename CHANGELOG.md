@@ -1,6 +1,9 @@
 # Changelog
-
 ## Unreleased
+
+- Added SARIF 2.1.0 report output through the `--sarif` option for GitHub code scanning.
+
+
 
 ## 0.3.1
 
