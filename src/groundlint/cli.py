@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import platform
 import sys
@@ -12,6 +13,7 @@ from importlib import resources
 from importlib.util import find_spec
 from pathlib import Path
 from types import TracebackType
+from urllib.parse import quote
 
 import click
 from rich.console import Console
@@ -41,7 +43,7 @@ from .config import (
 from .llm import PROVIDERS, LLMError, Provider, create_provider, detect_local, ollama_url
 from .models import Report, Verdict
 from .pipeline import DEFAULT_FAIL_ON, verify
-from .report import html_report, json_report, markdown_report, terminal
+from .report import html_report, json_report, markdown_report, sarif_report, terminal
 from .sources import (
     IS_A_REPORT,
     MAX_BYTES,
@@ -91,6 +93,14 @@ def _report_options(command: Callable[..., None]) -> Callable[..., None]:
             flag_value="-",
             metavar="[PATH]",
             help="Write JSON results to PATH, or to stdout.",
+        ),
+        click.option(
+            "--sarif",
+            "sarif_path",
+            is_flag=False,
+            flag_value="-",
+            metavar="[PATH]",
+            help="Write SARIF results to PATH, or to stdout.",
         ),
         click.option(
             "--markdown",
@@ -168,6 +178,7 @@ def check(
     html_path: str | None,
     json_path: str | None,
     markdown_path: str | None,
+    sarif_path: str | None,
     open_report: bool,
     provider: str | None,
     model: str | None,
@@ -192,9 +203,11 @@ def check(
     Exit code: 0 all clear, 1 problems found, 2 could not run or could not finish.
     """
     if not files:
-        _explain_missing_file(html_path, json_path, markdown_path)
+        _explain_missing_file(html_path, json_path, markdown_path, sarif_path)
     if json_path == "-" and markdown_path == "-":
         raise click.UsageError("only one of --json and --markdown can go to stdout")
+    if sarif_path == "-" and "-" in (json_path, markdown_path):
+        raise click.UsageError("only one of --json, --markdown and --sarif can go to stdout")
     failing = _verdicts(fail_on, strict)
     settings = resolve_settings({"provider": provider, "model": model, "base_url": base_url})
 
@@ -229,12 +242,12 @@ def check(
         raise click.ClickException(f"no usable source. {problems}")
 
     html_paths = _html_paths(html_path, [path for _, _, path in inputs])
-    outputs = [p for p in (*html_paths, json_path, markdown_path) if p and p != "-"]
+    outputs = [p for p in (*html_paths, json_path, markdown_path, sarif_path) if p and p != "-"]
     # An earlier groundlint report among the sources may be replaced; nothing else may.
     loaded = [s.name for s in summaries if s.error != IS_A_REPORT]
     _protect_inputs(outputs, [*input_paths, *map(Path, [*sources, *loaded])])
 
-    human = Console(stderr="-" in (json_path, markdown_path), highlight=False)
+    human = Console(stderr="-" in (json_path, markdown_path, sarif_path), highlight=False)
     model_provider, reason = None, "model checks are off (--no-llm)"
     if not no_llm:
         model_provider, reason = _connect(settings, llm_timeout)
@@ -282,7 +295,9 @@ def check(
         _write(json_path, rendered)
     if markdown_path:
         _write(markdown_path, "\n".join(map(markdown_report.render, reports)))
-    if not (quiet and "-" in (json_path, markdown_path)):
+    if sarif_path:
+        _write(sarif_path, _render_sarif(reports, [path for _, _, path in inputs]))
+    if not (quiet and "-" in (json_path, markdown_path, sarif_path)):
         _show(reports, human, many=many, verbose=verbose, quiet=quiet)
         if many:
             human.print(Text(_totals(codes, unreadable), style="bold"))
@@ -295,6 +310,37 @@ def check(
     elif open_report:
         status.print(Text("--open needs --html", style="yellow"))
     ctx.exit(code)
+
+
+def _sarif_uri(path: Path | None, input_name: str) -> str:
+    """Use a URI relative to the working directory when possible."""
+    if path is None:
+        return quote(input_name, safe="/")
+    absolute = path.resolve()
+    try:
+        relative = absolute.relative_to(Path.cwd().resolve())
+    except ValueError:
+        return absolute.as_uri()
+    return quote(relative.as_posix(), safe="/")
+
+
+def _render_sarif(reports: list[Report], paths: list[Path | None]) -> str:
+    """Combine the findings from all checked documents into one SARIF run."""
+    documents = [
+        sarif_report.to_dict(replace(report, input_name=_sarif_uri(path, report.input_name)))
+        for report, path in zip(reports, paths, strict=True)
+    ]
+    if documents:
+        data = documents[0]
+        for document in documents[1:]:
+            data["runs"][0]["results"].extend(document["runs"][0]["results"])
+    else:
+        data = {
+            "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+            "version": "2.1.0",
+            "runs": [],
+        }
+    return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 
 def _find_inputs(files: tuple[str, ...], sources: tuple[str, ...]) -> list[str]:
@@ -473,6 +519,7 @@ class _ProgressBars:
             TextColumn("{task.description}"),
             BarColumn(),
             MofNCompleteColumn(),
+            TextColumn("{task.description}"),
             TimeElapsedColumn(),
             console=console,
             transient=True,

@@ -42,7 +42,7 @@ dependencies = [
 [project.optional-dependencies]
 # Separate because the SDK roughly doubles a cold `uvx` start and only Claude users need it.
 claude = ["anthropic>=2.0,<3"]
-dev = ["anthropic>=2.0,<3", "pytest>=8.0", "ruff>=0.6", "mypy>=1.10"]
+dev = ["anthropic>=2.0,<3", "pytest>=8.0", "ruff>=0.6", "mypy>=1.10", "jsonschema>=4.18"]
 
 [project.scripts]
 groundlint = "groundlint.cli:main"

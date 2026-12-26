@@ -247,3 +247,15 @@ If groundlint saved you from a made-up citation, a star helps others find it.
 ## License
 
 [MIT](https://github.com/Krishna-asi/groundlint/blob/main/LICENSE)
+
+
+
+## SARIF output
+
+Generate a SARIF 2.1.0 report for GitHub code scanning:
+
+```bash
+groundlint report.md --sarif result.sarif
+```
+
+Use `--sarif` without a path to write the results to stdout. Multiple input files are combined into a single SARIF report.

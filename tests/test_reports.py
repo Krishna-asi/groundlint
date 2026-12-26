@@ -1,14 +1,23 @@
 import io
 import json
 import re
+from pathlib import Path
 
 import pytest
+from jsonschema import Draft7Validator
 from rich.console import Console
 
 from conftest import DEMO, demo_web, make_fetcher
-from groundlint.models import Report, Verdict
+from groundlint.models import LinkResult, LinkStatus, Report, Verdict
 from groundlint.pipeline import DEFAULT_FAIL_ON, verify
-from groundlint.report import html_report, json_report, markdown_report, score_text, terminal
+from groundlint.report import (
+    html_report,
+    json_report,
+    markdown_report,
+    sarif_report,
+    score_text,
+    terminal,
+)
 from groundlint.sources import REPORT_MARKER, load_sources
 
 HOSTILE = """# Title <script>alert('h')</script>
@@ -98,3 +107,60 @@ def test_score_never_rounds_up_to_clean() -> None:
     report.results = report.results[:1] * 299 + report.results[1:2]
     assert report.results[-1].verdict is Verdict.CONTRADICTED
     assert score_text(report) == "99%"
+
+
+def test_sarif_contains_claim_locations() -> None:
+    report = build()
+    data = json.loads(sarif_report.render(report))
+
+    assert data["version"] == "2.1.0"
+
+    run = data["runs"][0]
+    assert run["tool"]["driver"]["name"] == "groundlint"
+
+    claim = next(r for r in report.results if r.verdict is Verdict.CONTRADICTED)
+
+    finding = next(r for r in run["results"] if r["ruleId"] == "CONTRADICTED")
+
+    location = finding["locations"][0]["physicalLocation"]
+
+    assert location["artifactLocation"]["uri"] == "report.md"
+    assert location["region"]["startLine"] == claim.claim.line
+
+
+def test_sarif_contains_standalone_broken_links() -> None:
+    report = build()
+
+    url = "https://example.com/missing"
+
+    report.results = []
+    report.links = [LinkResult(url=url, status=LinkStatus.BROKEN)]
+    report.link_lines = {url: [4, 12]}
+
+    data = json.loads(sarif_report.render(report))
+    findings = data["runs"][0]["results"]
+
+    assert len(findings) == 2
+
+    assert all(finding["ruleId"] == "BROKEN_LINK" for finding in findings)
+
+    lines = {
+        finding["locations"][0]["physicalLocation"]["region"]["startLine"] for finding in findings
+    }
+
+    assert lines == {4, 12}
+
+
+def test_sarif_matches_schema() -> None:
+    schema_path = Path(__file__).parent / "fixtures" / "sarif-2.1.0.schema.json"
+
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+
+    data = json.loads(sarif_report.render(build()))
+
+    validator = Draft7Validator(
+        schema,
+        format_checker=Draft7Validator.FORMAT_CHECKER,
+    )
+
+    validator.validate(data)
