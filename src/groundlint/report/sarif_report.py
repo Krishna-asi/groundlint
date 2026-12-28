@@ -15,6 +15,39 @@ LEVELS = {
     Verdict.UNVERIFIABLE: "note",
 }
 
+RULE_DESCRIPTIONS = {
+    Verdict.CONTRADICTED: (
+        "Contradicted claim",
+        "The available evidence contradicts the claim.",
+        "Correct the claim to match the evidence or remove it.",
+    ),
+    Verdict.UNSUPPORTED: (
+        "Unsupported claim",
+        "The checked evidence does not substantiate the claim.",
+        "Find a source that supports the claim, revise it, or remove it.",
+    ),
+    Verdict.BROKEN_LINK: (
+        "Broken link or citation",
+        "A link is broken or a citation does not point to an available reference.",
+        "Repair or replace the link, or supply the missing reference.",
+    ),
+    Verdict.UNVERIFIABLE: (
+        "Unverifiable claim",
+        "The claim could not be checked with the available sources and checks.",
+        "Review the claim yourself or provide evidence and enable the necessary checks.",
+    ),
+}
+
+
+def _rule(verdict: Verdict) -> dict[str, Any]:
+    short, full, help_text = RULE_DESCRIPTIONS[verdict]
+    return {
+        "id": verdict.value,
+        "shortDescription": {"text": short},
+        "fullDescription": {"text": full},
+        "help": {"text": help_text},
+    }
+
 
 def _finding(
     verdict: Verdict,
@@ -46,22 +79,27 @@ def to_dict(report: Report) -> dict[str, Any]:
         results.append(
             _finding(
                 result.verdict,
-                result.reason,
+                f"{result.claim.text}\n{result.reason}",
                 report.input_name,
                 result.claim.line,
             )
         )
 
-    # Links already reported through claims.
+    # The pipeline names dead URLs as "<url> (<detail>)" in a broken-link reason.
+    # Only suppress URLs actually named there, not others cited by the claim.
+    # A named URL is covered even if its reference or attribution is on another line.
     covered_links = {
-        (url, result.claim.line)
+        url
         for result in report.results
         if result.verdict is Verdict.BROKEN_LINK
         for url in result.claim.urls
+        if f" {url} (" in result.reason
     }
 
     # Standalone broken-link findings.
     for link in report.broken_links:
+        if link.url in covered_links:
+            continue
         lines = sorted(set(report.link_lines.get(link.url, [])))
 
         if not lines:
@@ -75,9 +113,6 @@ def to_dict(report: Report) -> dict[str, Any]:
             )
 
         for line in lines:
-            if (link.url, line) in covered_links:
-                continue
-
             results.append(
                 _finding(
                     Verdict.BROKEN_LINK,
@@ -96,7 +131,7 @@ def to_dict(report: Report) -> dict[str, Any]:
                     "driver": {
                         "name": "groundlint",
                         "version": __version__,
-                        "rules": [{"id": verdict.value} for verdict in LEVELS],
+                        "rules": [_rule(verdict) for verdict in LEVELS],
                     }
                 },
                 "results": results,

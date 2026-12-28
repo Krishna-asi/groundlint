@@ -62,6 +62,33 @@ Use it to check an AI answer before it goes into an essay, report or article, to
 
 The report appears in the job summary and the step fails when something is wrong. By default no model is used. To use one, set `args` and the key, for example `args: --provider openai` with `OPENAI_API_KEY` in `env`.
 
+### SARIF output
+
+Generate a SARIF 2.1.0 report to display findings on the relevant lines in GitHub code scanning:
+
+```bash
+groundlint report.md --sarif result.sarif
+```
+
+Run groundlint from the repository root so GitHub can resolve the report's relative file paths. Use `--sarif` without a path to write the results to stdout. Multiple input files are combined into one SARIF run.
+
+To upload findings from a GitHub Actions job, grant the job `contents: read` and `security-events: write` permissions and use a groundlint version with SARIF support:
+
+```yaml
+- uses: actions/checkout@v7
+- uses: Krishna-asi/groundlint@main
+  with:
+    files: docs/
+    sources: specs/
+    args: --no-llm --sarif result.sarif
+- uses: github/codeql-action/upload-sarif@v4
+  if: ${{ !cancelled() && hashFiles('result.sarif') != '' }}
+  with:
+    sarif_file: result.sarif
+```
+
+The upload runs even if groundlint found problems, provided the report was written.
+
 ### pre-commit
 
 ```yaml
@@ -192,6 +219,7 @@ Every command has `--help`. Flags of `check`:
 | `--html [PATH]` | `FILE.groundlint.html` | Write the standalone HTML report. With several files, give no PATH. |
 | `--json [PATH]` | stdout | Write JSON results. With several files, they are listed under `files`. |
 | `--markdown [PATH]` | stdout | Write a Markdown report. |
+| `--sarif [PATH]` | stdout | Write SARIF 2.1.0 results for GitHub code scanning. Multiple files share one run. |
 | `--open` | off | Open the HTML report in a browser. |
 | `--provider NAME` | `auto` | `ollama`, `lmstudio`, `vllm`, `openai`, `anthropic`, `gemini`, `openrouter`, `custom`. |
 | `--model NAME` | per provider | Model to use. |
@@ -247,15 +275,3 @@ If groundlint saved you from a made-up citation, a star helps others find it.
 ## License
 
 [MIT](https://github.com/Krishna-asi/groundlint/blob/main/LICENSE)
-
-
-
-## SARIF output
-
-Generate a SARIF 2.1.0 report for GitHub code scanning:
-
-```bash
-groundlint report.md --sarif result.sarif
-```
-
-Use `--sarif` without a path to write the results to stdout. Multiple input files are combined into a single SARIF report.
