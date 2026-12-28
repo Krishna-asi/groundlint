@@ -1,8 +1,8 @@
 name: macOS tests
 
 # The same checks as the test job in ci.yml. They run only when started by hand
-# (Actions > macOS tests > Run workflow): GitHub has not given them a macOS
-# runner so far, and waiting for one marked each commit as failed.
+# (Actions > macOS tests > Run workflow): GitHub often gives them no macOS
+# runner, which marked commits as failed when they ran on every push.
 
 on:
   workflow_dispatch:
