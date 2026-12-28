@@ -1,12 +1,11 @@
 name: macOS tests
 
-# The same checks as the test job in ci.yml. They are kept apart so that the CI
-# badge does not fail when GitHub has no macOS runner free.
+# The same checks as the test job in ci.yml. They run only when started by hand
+# (Actions > macOS tests > Run workflow): GitHub has not given them a macOS
+# runner so far, and waiting for one marked each commit as failed.
 
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
