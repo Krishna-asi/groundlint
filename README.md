@@ -7,6 +7,8 @@
 [![CI](https://github.com/Krishna-asi/groundlint/actions/workflows/ci.yml/badge.svg)](https://github.com/Krishna-asi/groundlint/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/Krishna-asi/groundlint/blob/main/LICENSE)
 
+[groundlint project page](https://krishna-asi.github.io/groundlint/)
+
 ![groundlint checking a report: it confirms four claims and catches a changed figure, an altered quote, an invented quote and a dead link](https://raw.githubusercontent.com/Krishna-asi/groundlint/main/docs/demo.svg)
 
 That is a real run of the bundled demo, judged by `qwen3.5:4b` in [Ollama](https://ollama.com) on a laptop.
