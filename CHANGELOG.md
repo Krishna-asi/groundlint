@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `--ignore-url PATTERN` skips matching links, reported as skipped rather than broken. Repeatable, matched as a glob against the full URL.
+
 ## 0.3.2
 
 - The package summary, keywords and README now describe groundlint as an AI hallucination checker and citation verifier, and the README has a list of uses and an FAQ. The program works as it did in 0.3.1.

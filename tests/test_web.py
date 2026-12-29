@@ -17,6 +17,25 @@ def fetch(response: httpx2.Response | Callable, url: str = URL, **options: objec
     return make_fetcher(pages, **options).fetch(url)
 
 
+def test_ignored_url_is_skipped_without_a_request() -> None:
+    calls: list[str] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        calls.append(str(request.url))
+        return httpx2.Response(200, text="Fine. " * 9)
+
+    result = fetch(handler, ignore_urls=("https://site.example/*",))
+    assert result.status is LinkStatus.SKIPPED and "ignored" in result.detail
+    assert calls == []
+
+
+def test_ignore_patterns_match_the_full_url() -> None:
+    ignored = fetch(httpx2.Response(200, text="Fine. " * 9), ignore_urls=("*site.example*",))
+    assert ignored.status is LinkStatus.SKIPPED
+    kept = fetch(httpx2.Response(200, text="Fine. " * 9), url="https://elsewhere.example/page")
+    assert kept.status is LinkStatus.OK
+
+
 def test_page_text_and_title_are_extracted() -> None:
     result = fetch(httpx2.Response(200, html=FAQ_HTML), FAQ_URL)
     assert result.status is LinkStatus.OK and result.title == "General Python FAQ"
