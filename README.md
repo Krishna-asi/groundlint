@@ -209,6 +209,7 @@ Every command has `--help`. Flags of `check`:
 | `--no-web`, `--offline` | off | Request no URL. |
 | `--no-atomize` | off | Do not split compound sentences into separate claims. |
 | `--allow-private-urls` | off | Also request addresses on your own network. |
+| `--ignore-url PATTERN` | | Skip URLs matching this glob, such as `https://*.example.com/*`. Repeatable. Skipped links report as skipped, never broken. |
 | `--fail-on LIST` | `contradicted,unsupported,broken_link` | Verdicts that exit with code 1, or `none`. |
 | `--strict` | off | Also fail on unverifiable claims. |
 | `--timeout SECONDS` | 15 | Per web request. |

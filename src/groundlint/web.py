@@ -12,8 +12,9 @@ import re
 import socket
 import threading
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from fnmatch import fnmatchcase
 from types import TracebackType
 from typing import Any
 from urllib.parse import urlsplit
@@ -97,6 +98,7 @@ class Fetcher:
         timeout: float = 15.0,
         max_bytes: int = 8_000_000,
         allow_private: bool = False,
+        ignore_urls: Sequence[str] = (),
         transport: httpx2.BaseTransport | None = None,
         resolver: Callable[..., Any] = socket.getaddrinfo,
         max_workers: int = 8,
@@ -105,6 +107,7 @@ class Fetcher:
         self.timeout = timeout
         self.max_bytes = max_bytes
         self.allow_private = allow_private
+        self.ignore_urls = tuple(ignore_urls)
         self.max_workers = max_workers
         self.retry_delay = retry_delay
         self._resolver = resolver
@@ -155,6 +158,8 @@ class Fetcher:
         return {url: results[url] for url in unique}
 
     def fetch(self, url: str) -> LinkResult:
+        if any(fnmatchcase(url, pattern) for pattern in self.ignore_urls):
+            return LinkResult(url, LinkStatus.SKIPPED, "ignored by --ignore-url, not requested")
         try:
             result, retry = self._attempt(url)
             if retry:
