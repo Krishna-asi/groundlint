@@ -63,7 +63,7 @@ Use it to:
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: Krishna-asi/groundlint@v0.3.1
+- uses: Krishna-asi/groundlint@v0.3.2
   with:
     files: docs/             # files or folders, without spaces in their names
     sources: specs/          # optional
@@ -76,7 +76,7 @@ The report appears in the job summary and the step fails when something is wrong
 ```yaml
 repos:
   - repo: https://github.com/Krishna-asi/groundlint
-    rev: v0.3.1
+    rev: v0.3.2
     hooks:
       - id: groundlint
         # args: [--source, specs/]
