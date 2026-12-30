@@ -9,6 +9,7 @@ from click.testing import CliRunner
 
 import groundlint.cli
 from conftest import demo_web, make_fetcher, word_document, word_paragraph
+from groundlint.cli import cli
 from groundlint.config import config_path, read_user_config
 
 PDF = "sources/northwind-annual-report.pdf"
@@ -275,3 +276,134 @@ def test_doctor_never_prints_keys(run, monkeypatch) -> None:
     code, out, _ = run("doctor")
     assert code == 0 and "not running" in out and "OPENAI_API_KEY" in out
     assert "sk-do-not-print" not in out
+
+
+def test_sarif_writes_output(tmp_path: Path) -> None:
+    document = tmp_path / "report.md"
+    document.write_text(
+        "The factory produced 500 units in 2025.",
+        encoding="utf-8",
+    )
+
+    output = tmp_path / "result.sarif"
+
+    result = CliRunner().invoke(
+        cli,
+        [
+            "check",
+            str(document),
+            "--no-llm",
+            "--no-web",
+            "--fail-on",
+            "none",
+            "--sarif",
+            str(output),
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert output.exists()
+
+    data = json.loads(output.read_text(encoding="utf-8"))
+    assert data["version"] == "2.1.0"
+
+
+def test_sarif_multiple_files(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+
+    Path("docs").mkdir()
+
+    first = Path("docs/first report.md")
+    second = Path("docs/second.md")
+
+    first.write_text(
+        "The factory produced 500 units in 2025.",
+        encoding="utf-8",
+    )
+
+    second.write_text(
+        "The company earned 700 dollars in 2025.",
+        encoding="utf-8",
+    )
+
+    result = CliRunner().invoke(
+        cli,
+        [
+            "check",
+            str(first),
+            str(second),
+            "--no-llm",
+            "--no-web",
+            "--fail-on",
+            "none",
+            "--sarif",
+            "result.sarif",
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+
+    data = json.loads(Path("result.sarif").read_text(encoding="utf-8"))
+
+    uris = {
+        finding["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]
+        for finding in data["runs"][0]["results"]
+    }
+
+    assert uris == {
+        "docs/first%20report.md",
+        "docs/second.md",
+    }
+
+
+def test_sarif_stdout(tmp_path: Path) -> None:
+    document = tmp_path / "report.md"
+    document.write_text(
+        "The factory produced 500 units in 2025.",
+        encoding="utf-8",
+    )
+
+    result = CliRunner().invoke(
+        cli,
+        [
+            "check",
+            str(document),
+            "--no-llm",
+            "--no-web",
+            "--fail-on",
+            "none",
+            "--quiet",
+            "--sarif",
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+
+    data = json.loads(result.stdout)
+    assert data["version"] == "2.1.0"
+
+
+def test_sarif_protects_input_file(tmp_path: Path) -> None:
+    document = tmp_path / "report.md"
+    original = "The factory produced 500 units in 2025."
+
+    document.write_text(original, encoding="utf-8")
+
+    result = CliRunner().invoke(
+        cli,
+        [
+            "check",
+            str(document),
+            "--no-llm",
+            "--no-web",
+            "--sarif",
+            str(document),
+        ],
+    )
+
+    assert result.exit_code != 0
+    assert "refusing to overwrite" in result.output
+    assert document.read_text(encoding="utf-8") == original

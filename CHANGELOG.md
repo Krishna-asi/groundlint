@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added SARIF 2.1.0 report output through the `--sarif` option for GitHub code scanning.
+
 ## 0.3.2
 
 - The package summary, keywords and README now describe groundlint as an AI hallucination checker and citation verifier, and the README has a list of uses and an FAQ. The program works as it did in 0.3.1.
