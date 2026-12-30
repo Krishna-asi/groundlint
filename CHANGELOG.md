@@ -4,6 +4,10 @@
 
 - Added SARIF 2.1.0 report output through the `--sarif` option for GitHub code scanning.
 
+## 0.3.2
+
+- The package summary, keywords and README now describe groundlint as an AI hallucination checker and citation verifier, and the README has a list of uses and an FAQ. The program works as it did in 0.3.1.
+
 ## 0.3.1
 
 - Fixed: a sentence or quote saying `25` was reported as verified when the source said `2,5`. A comma followed by one or two digits is now read as a decimal comma. `1,200` still equals `1200`, and `2,500` is still read as 2500. Reported by @gavloz-dev ([#5](https://github.com/Krishna-asi/groundlint/issues/5)).

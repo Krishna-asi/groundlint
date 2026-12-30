@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>groundlint: AI hallucination and citation checker (CLI)</title>
+<meta name="description" content="Free, open-source command-line tool that checks AI-written text against your documents for altered quotes, changed figures and dead links. Runs locally.">
+<link rel="canonical" href="https://krishna-asi.github.io/groundlint/">
+<meta name="google-site-verification" content="z4AZfCG471SgzGmmOymMQF1QXD2kv7_bgevHvkClsog">
+<meta property="og:type" content="website">
+<meta property="og:title" content="groundlint: AI hallucination and citation checker">
+<meta property="og:description" content="Catch invented facts, altered quotes and dead links in AI-written text before you publish it.">
+<meta property="og:url" content="https://krishna-asi.github.io/groundlint/">
+<meta property="og:image" content="https://krishna-asi.github.io/groundlint/report.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="860">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f766e'/%3E%3Cpath d='M8 17l5 5 11-12' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "groundlint",
+  "description": "Command-line tool that checks AI-written text against your documents for altered quotes, changed figures and dead links.",
+  "url": "https://krishna-asi.github.io/groundlint/",
+  "applicationCategory": "DeveloperApplication",
+  "softwareRequirements": "Python 3.10 or newer",
+  "downloadUrl": "https://pypi.org/project/groundlint/",
+  "license": "https://github.com/Krishna-asi/groundlint/blob/main/LICENSE",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "sameAs": [
+    "https://github.com/Krishna-asi/groundlint",
+    "https://pypi.org/project/groundlint/"
+  ]
+}
+</script>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #ffffff; --fg: #1b1f24; --muted: #57606a; --line: #d8dee4;
+    --soft: #f6f8fa; --accent: #0f766e; --on-accent: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117; --fg: #e6edf3; --muted: #9da7b3; --line: #30363d;
+      --soft: #161b22; --accent: #2dd4bf; --on-accent: #06201d;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 0 20px; }
+  nav {
+    display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center;
+    padding: 18px 0; border-bottom: 1px solid var(--line);
+  }
+  nav .name { margin-right: auto; font-weight: 700; }
+  a { color: var(--accent); }
+  h1 { font-size: clamp(2rem, 6vw, 3rem); line-height: 1.15; margin: 40px 0 16px; }
+  h2 { font-size: 1.55rem; line-height: 1.3; margin: 56px 0 12px; }
+  h3 { font-size: 1.1rem; margin: 28px 0 4px; }
+  h3 + p { margin-top: 4px; }
+  .lead { font-size: 1.22rem; color: var(--muted); margin: 0 0 24px; }
+  code { font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; font-size: .92em; }
+  pre {
+    background: var(--soft); border: 1px solid var(--line); border-radius: 8px;
+    padding: 14px 16px; overflow-x: auto;
+  }
+  .note { color: var(--muted); font-size: .95rem; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0; }
+  .button {
+    display: inline-block; padding: 10px 18px; border: 1px solid var(--line);
+    border-radius: 8px; font-weight: 600; text-decoration: none;
+  }
+  .button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  figure { margin: 32px 0; }
+  figure img { display: block; width: 100%; height: auto; border-radius: 10px; }
+  figure.framed img { border: 1px solid var(--line); }
+  figcaption { color: var(--muted); font-size: .92rem; margin-top: 8px; }
+  .table { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  li { margin-bottom: 8px; }
+  footer {
+    margin-top: 64px; padding: 20px 0 40px; border-top: 1px solid var(--line);
+    color: var(--muted); font-size: .95rem;
+  }
+  footer a { margin-right: 16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav aria-label="Main">
+    <span class="name">groundlint</span>
+    <a href="#how-it-checks">How it works</a>
+    <a href="#questions">Questions</a>
+    <a href="https://github.com/Krishna-asi/groundlint">GitHub</a>
+    <a href="https://pypi.org/project/groundlint/">PyPI</a>
+  </nav>
+
+  <main>
+    <h1>groundlint: a linter for AI-written text</h1>
+    <p class="lead">Catch invented facts, altered quotes and dead links before you publish them.
+      Free and private with a local model.</p>
+
+    <pre><code>pip install groundlint
+groundlint demo</code></pre>
+    <p class="note">Needs Python 3.10 or newer. To try it without installing, with
+      <a href="https://docs.astral.sh/uv/">uv</a>: <code>uvx groundlint demo</code></p>
+
+    <div class="buttons">
+      <a class="button primary" href="https://github.com/Krishna-asi/groundlint">View on GitHub</a>
+      <a class="button" href="https://pypi.org/project/groundlint/">Get it from PyPI</a>
+    </div>
+
+    <figure>
+      <img src="demo.svg" width="1336" height="1222"
+        alt="groundlint checking a report: it confirms four claims and catches a changed figure, an altered quote, an invented quote and a dead link">
+      <figcaption>A real run of the bundled demo, judged by <code>qwen3.5:4b</code> in
+        <a href="https://ollama.com">Ollama</a> on a laptop.</figcaption>
+    </figure>
+
+    <h2 id="what-it-catches">What groundlint catches</h2>
+    <p>AI tools produce quotes, figures and links that look real and are not. Asking another chatbot
+      to check them only moves the problem. groundlint checks what it can without a model first.</p>
+    <div class="table">
+      <table>
+        <thead>
+          <tr><th scope="col">It catches</th><th scope="col">For example</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>A dead or invented link</td><td>A "market study" URL that returns 404, or a <code>[7]</code> with no reference</td></tr>
+          <tr><td>An altered quote</td><td>"We <strong>will</strong> not raise prices" where the source says "We <strong>do</strong> not <strong>plan to</strong> raise prices"</td></tr>
+          <tr><td>An invented quote</td><td>Words that appear nowhere in your sources</td></tr>
+          <tr><td>A changed figure</td><td>420 employees where the source says 310</td></tr>
+          <tr><td>A claim the sources contradict or never mention</td><td>Judged by a local or hosted model</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="how-it-checks">How it checks a document</h2>
+    <ol>
+      <li><strong>It finds the claims, quotes and citations:</strong> Markdown links, footnotes,
+        numbered and author-year references, DOIs, arXiv IDs, bare URLs, tables and block quotes.</li>
+      <li><strong>It requests every link.</strong> A 404, an unknown domain or a "page not found"
+        page is broken. A login wall, bot check or rate limit is reported as blocked, not broken.</li>
+      <li><strong>It matches quotes and figures against your sources word for word,</strong> with no
+        model involved.</li>
+      <li><strong>It asks a model only about what is left.</strong> The evidence in the report is
+        always copied from your sources, never written by the model.</li>
+    </ol>
+    <p>Each claim is verified, contradicted, unsupported, behind a broken link or unverifiable.
+      What could not be checked is never counted as a hallucination.</p>
+
+    <h2 id="your-own-text">Check your own text</h2>
+    <p>Save the text as <code>.md</code>, <code>.txt</code>, <code>.docx</code> or <code>.odt</code>,
+      put the documents it should be based on in a folder, and run:</p>
+    <pre><code>groundlint answer.md --source sources/ --html --open</code></pre>
+    <p>Sources can be PDF, Word, OpenDocument, HTML, Markdown or plain text files. Without
+      <code>--source</code>, the text is checked against the pages it cites.</p>
+
+    <figure class="framed">
+      <img src="report.png" width="1280" height="860" loading="lazy"
+        alt="HTML report: a score, filter buttons by verdict, highlighted sentences and an evidence panel">
+      <figcaption><code>--html</code> writes one standalone page that highlights every checked
+        sentence with its evidence. The page makes no network requests.</figcaption>
+    </figure>
+
+    <h2 id="ci">Use it in CI</h2>
+    <p>Run it as a
+      <a href="https://github.com/Krishna-asi/groundlint#github-action">GitHub Action</a> or a
+      <a href="https://github.com/Krishna-asi/groundlint#pre-commit">pre-commit hook</a>. Both run
+      without a model by default. They fail on dead links, and on altered quotes and changed figures
+      when they have the source to compare with.</p>
+    <p>On the command line, exit code 0 means no problems were found, 1 means problems were found
+      and 2 means the check could not run or finish. <code>--markdown</code> and <code>--json</code>
+      write the results for pull requests and scripts.</p>
+
+    <h2 id="models">A local model or your own API</h2>
+    <p>Ollama, LM Studio and vLLM are found automatically. They cost nothing and keep your documents
+      on your machine. With Ollama installed:</p>
+    <pre><code>ollama pull qwen3.5:4b
+groundlint report.md --source notes.pdf</code></pre>
+    <p>Or run <code>groundlint config</code> to link OpenAI, Anthropic, Google Gemini, OpenRouter or
+      any OpenAI-compatible URL. With no model at all, it still checks links, quotes and exact
+      matches.</p>
+
+    <h2 id="privacy">Privacy</h2>
+    <ul>
+      <li>No telemetry. With a local model, your documents never leave your machine.</li>
+      <li>With a cloud provider, each claim, a little surrounding context and the selected passages
+        are sent to that provider.</li>
+      <li>Cited URLs are requested, so their servers see the request. <code>--no-web</code> turns
+        that off.</li>
+    </ul>
+
+    <h2 id="questions">Questions</h2>
+
+    <h3>How can I check whether a citation from ChatGPT or another AI is real?</h3>
+    <p>Save the answer with its links and citation numbers, then run
+      <code>groundlint answer.md</code>. It reports dead pages, DOIs that are not registered and
+      citation numbers that point to no reference, and compares the text with the pages it cites.
+      It does not look references up by title, so for a reference with no link, DOI or arXiv ID,
+      pass the document itself with <code>--source</code>.</p>
+
+    <h3>Does it work offline?</h3>
+    <p>Yes. With a local model your documents stay on your machine, and <code>--offline</code>
+      stops it from requesting the links in your text.</p>
+
+    <h3>Do I need an API key?</h3>
+    <p>No. Links, quotes and exact matches need no model, and Ollama, LM Studio and vLLM run on your
+      own computer. A key is only needed if you choose a cloud provider.</p>
+
+    <h3>Can it be wrong?</h3>
+    <p>Yes. Read the evidence before you rely on a verdict, especially with a small model. It does
+      not read scanned PDFs without a text layer, pages behind a login or pages drawn entirely by
+      JavaScript, and it has been built and tested on English text.</p>
+
+    <h2 id="try-it">Try it on something you wrote with AI</h2>
+    <p>groundlint is open source under the MIT license. If it saves you from a made-up citation, a
+      star on GitHub helps others find it.</p>
+    <div class="buttons">
+      <a class="button primary" href="https://github.com/Krishna-asi/groundlint">View on GitHub</a>
+      <a class="button" href="https://pypi.org/project/groundlint/">Get it from PyPI</a>
+    </div>
+  </main>
+
+  <footer>
+    <a href="https://github.com/Krishna-asi/groundlint#readme">Documentation</a>
+    <a href="https://github.com/Krishna-asi/groundlint/issues">Issues</a>
+    <a href="https://github.com/Krishna-asi/groundlint/blob/main/CHANGELOG.md">Changelog</a>
+    <a href="https://github.com/Krishna-asi/groundlint/blob/main/LICENSE">MIT license</a>
+  </footer>
+</div>
+</body>
+</html>

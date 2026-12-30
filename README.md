@@ -1,13 +1,17 @@
-# groundlint
+# groundlint: AI hallucination checker and citation verifier
 
 **The linter for AI-written text. Catch invented facts, altered quotes and dead links before you publish them. Free and private with a local model.**
+
+groundlint is a free, open-source command-line tool for LLM hallucination detection and citation verification. It fact-checks AI-generated text, whether it comes from ChatGPT, Claude, Gemini or a local model, against your own documents (PDF, Word, Markdown and more) and the web pages the text cites.
 
 [![PyPI](https://img.shields.io/pypi/v/groundlint.svg)](https://pypi.org/project/groundlint/)
 [![Python](https://img.shields.io/pypi/pyversions/groundlint.svg)](https://pypi.org/project/groundlint/)
 [![CI](https://github.com/Krishna-asi/groundlint/actions/workflows/ci.yml/badge.svg)](https://github.com/Krishna-asi/groundlint/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/Krishna-asi/groundlint/blob/main/LICENSE)
 
-![groundlint checking a report: it confirms four claims and catches a changed figure, an altered quote, an invented quote and a dead link](https://raw.githubusercontent.com/Krishna-asi/groundlint/main/docs/demo.svg)
+[groundlint project page](https://krishna-asi.github.io/groundlint/)
+
+![groundlint checking an AI-written report for hallucinations: it confirms four claims and catches a changed figure, an altered quote, an invented quote and a dead link](https://raw.githubusercontent.com/Krishna-asi/groundlint/main/docs/demo.svg)
 
 That is a real run of the bundled demo, judged by `qwen3.5:4b` in [Ollama](https://ollama.com) on a laptop.
 
@@ -26,9 +30,9 @@ Then check your own text against your own documents:
 groundlint answer.md --source sources/ --html --open
 ```
 
-## Why
+## Why check AI-generated text?
 
-AI tools produce quotes, figures and links that look real and are not. Asking another chatbot to check them only moves the problem. groundlint works the other way round:
+AI tools produce quotes, figures, citations and links that look real and are not. Asking another chatbot to check them only moves the problem. groundlint works the other way round:
 
 - **It requests every link** and reports the dead and made-up ones.
 - **It compares quotes and figures with your documents word for word,** with no model involved.
@@ -42,7 +46,12 @@ AI tools produce quotes, figures and links that look real and are not. Asking an
 | A changed figure | 420 employees where the source says 310 |
 | A claim the sources contradict or never mention | judged by a local or hosted model |
 
-Use it to check an AI answer before it goes into an essay, report or article, to test what your RAG app or agent writes, or to keep documentation honest in CI.
+Use it to:
+
+- **Fact-check a ChatGPT, Claude or Gemini answer** before it goes into an essay, report or article.
+- **Verify quotes and citations** against the PDFs and documents they are supposed to come from.
+- **Check RAG and AI agent output**, claim by claim, against the documents the model was given.
+- **Find broken links in Markdown documentation**, on your machine or in CI: `groundlint docs/ --no-llm --fail-on broken_link`.
 
 `--html` writes a single standalone page that highlights every checked sentence with its evidence. It makes no network requests, so you can attach it to a ticket or an assignment.
 
@@ -54,7 +63,7 @@ Use it to check an AI answer before it goes into an essay, report or article, to
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: Krishna-asi/groundlint@v0.3.1
+- uses: Krishna-asi/groundlint@v0.3.2
   with:
     files: docs/             # files or folders, without spaces in their names
     sources: specs/          # optional
@@ -94,7 +103,7 @@ The upload runs even if groundlint found problems, provided the report was writt
 ```yaml
 repos:
   - repo: https://github.com/Krishna-asi/groundlint
-    rev: v0.3.1
+    rev: v0.3.2
     hooks:
       - id: groundlint
         # args: [--source, specs/]
@@ -134,7 +143,7 @@ groundlint answer.md -s sources --strict               # also fail on unverifiab
 
 To leave an opinion, example or intentionally wrong paragraph unchecked, put `<!-- groundlint-ignore -->` on a line before it (works before a paragraph, not before a quote, list or table). It still appears unmarked in the HTML report.
 
-## Choose a model: Ollama, or link your own API
+## Choose a model: a local LLM with Ollama, or your own API
 
 ### Free and local with Ollama
 
@@ -185,7 +194,7 @@ Cloud providers are used only when you select one. A key that happens to be in y
 
 **Which setting wins:** command-line flag, then environment variable (`GROUNDLINT_PROVIDER`, `GROUNDLINT_MODEL`, `GROUNDLINT_BASE_URL`, `GROUNDLINT_API_KEY`), then `./.env`, then the file written by `groundlint config` (`~/.config/groundlint/config.toml`; override with `GROUNDLINT_CONFIG`).
 
-## How it works
+## How the hallucination detection works
 
 1. **Extract** claims, direct quotes and citations: Markdown links, footnotes, numbered `[1]` and author-year references, DOI, arXiv, bare URLs, tables and block quotes.
 2. **Check every link.** A 404, an unknown domain or a "page not found" page is broken. A login wall, bot check or rate limit is *blocked*, not broken.
@@ -265,6 +274,24 @@ Put `FILE` first, or use `--html=PATH`, so an output flag does not take your fil
 - For Word and OpenDocument files, line numbers count lines of the extracted text, not lines on the page.
 - OpenDocument extraction reads paragraphs, headings, lists, tables, web links, notes, displayed field text and generated bibliography entries. It does not expand repeated layout cells, interpret embedded objects or evaluate field instructions.
 - Built and tested on English text.
+
+## FAQ
+
+### How can I check whether AI made up a quote or a citation?
+
+Put the text in a file and the documents it should come from in a folder, then run `groundlint answer.md -s sources`. Quotes that are not in the documents are reported, a misquote is shown with what the source really says, and every cited link is requested.
+
+### Does it detect fake citations?
+
+It catches made-up links, DOIs and arXiv IDs, and reference numbers that point to nothing. It does not look up a paper's title or authors in a database such as Crossref.
+
+### Is it an AI text detector?
+
+No. It does not guess whether a person or a model wrote the text. It checks whether what the text says is supported by your sources and links.
+
+### Does it work offline?
+
+Yes. With a local model and `--no-web`, nothing leaves your machine. Web links are then not checked.
 
 ## Contributing
 

@@ -5,14 +5,16 @@ build-backend = "hatchling.build"
 [project]
 name = "groundlint"
 dynamic = ["version"]
-description = "The linter for AI-written text: catch invented facts, altered quotes and dead links."
+description = "AI hallucination checker and citation verifier: fact-check LLM and AI-generated text against your documents, catch fake quotes and find broken links."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
 keywords = [
-    "ai", "llm", "hallucination-detection", "fact-checking", "citation", "linter",
-    "link-checker", "rag", "ollama", "local-llm", "pre-commit", "github-actions", "cli",
+    "ai", "llm", "hallucination", "hallucination-detection", "llm-hallucination",
+    "fact-checking", "citation", "citation-checker", "citation-verification", "linter",
+    "link-checker", "rag", "rag-evaluation", "llm-evaluation", "ollama", "local-llm",
+    "pre-commit", "github-actions", "cli",
 ]
 classifiers = [
     "Development Status :: 4 - Beta",
